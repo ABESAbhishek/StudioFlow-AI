@@ -372,8 +372,15 @@ async function generateWithGemini(apiKey, prompt) {
       });
       const status = error?.status || error?.statusCode || 0;
       const message = String(error?.message || '').toLowerCase();
-      const isModelNotFound = status === 404 || message.includes('is not found for api version') || message.includes('not supported for generatecontent');
-      if (isModelNotFound && model !== candidates[candidates.length - 1]) continue;
+      const isModelUnavailable = status === 404 || status === 500 || status === 503
+        || message.includes('is not found for api version')
+        || message.includes('not supported for generatecontent')
+        || message.includes('high demand')
+        || message.includes('overloaded');
+      if (isModelUnavailable && model !== candidates[candidates.length - 1]) {
+        console.warn(`[AI provider] Trying next Gemini model after ${model} was unavailable.`);
+        continue;
+      }
       throw mapGeminiError(error);
     } finally {
       clearTimeout(timeout);
